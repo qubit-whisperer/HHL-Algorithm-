@@ -6,9 +6,11 @@ How can a quantum computer recover a negative entry in a solution vector when ev
 
 | Study material | What you’ll learn | Editable source |
 | --- | --- | --- |
-| [Mathematical framework · 12 pages](HHL_Mathematical_Framework.pdf) | Derive the quantum Fourier transform, phase estimation, reciprocal rotation and uncomputation. Explore precision and computational cost. | [LaTeX](HHL_Mathematical_Framework.tex) |
-| [Worked example · 3 pages](HHL_Worked_Example.pdf) | Calculate every intermediate state and predict the measurement counts. | [LaTeX](HHL_Worked_Example.tex) |
+| [Mathematical framework · 14 pages](HHL_Mathematical_Framework.pdf) | Derive the quantum Fourier transform, phase estimation, reciprocal rotation and uncomputation. Explore precision and computational cost. | [LaTeX](HHL_Mathematical_Framework.tex) |
+| [Worked example · 5 pages](HHL_Worked_Example.pdf) | Calculate every intermediate state and predict the measurement counts. | [LaTeX](HHL_Worked_Example.tex) |
 | [Qiskit experiment](HHL_Qiskit_Implementation.ipynb) | Build the circuit, verify amplitudes and reconstruct the solution from sampled measurements. | [Open in Colab](https://colab.research.google.com/github/qubit-whisperer/HHL-Algorithm-/blob/main/HHL_Qiskit_Implementation.ipynb) |
+
+**Circuit guide** · Follow the eight numbered steps and the full four-qubit circuit on pages 13–14 of the framework or pages 4–5 of the worked example. The three circuit panels run in sequence from phase estimation through flag measurement.
 
 ## The problem
 
