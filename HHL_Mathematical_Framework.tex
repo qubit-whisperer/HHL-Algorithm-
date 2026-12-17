@@ -1,0 +1,335 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=26mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,braket,tikz,fancyhdr,microtype}
+\usepackage[colorlinks=true,urlcolor=teal,linkcolor=teal]{hyperref}
+\definecolor{ink}{HTML}{153251}
+\definecolor{sea}{HTML}{006F69}
+\pagestyle{fancy}\fancyhf{}\setlength{\headheight}{15pt}
+\fancyhead[L]{\small\sffamily\color{sea}QUANTUM ALGORITHMS \quad / \quad HHL}
+\fancyhead[R]{\small\sffamily Dr. Rachana Soni}
+\fancyfoot[L]{\small\sffamily Teaching notes \quad / \quad HHL algorithm}
+\fancyfoot[R]{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\newcommand{\topic}[1]{\par\medskip{\large\sffamily\bfseries\color{sea}#1\par}}
+\newcommand{\unit}[2]{\clearpage{\small\sffamily\bfseries\color{sea}#1\par}{\LARGE\sffamily\bfseries\color{ink}#2\par}\medskip}
+\newcommand{\checkit}[1]{\par\medskip\noindent\colorbox{sea!7}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\strut\textbf{\color{sea}Checkpoint}\quad #1\strut}}\par}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ii}{\mathrm i}
+\newcommand{\e}{\mathrm e}
+\begin{document}
+\unit{01 \quad THE PROBLEM}{The HHL algorithm for linear systems}
+\textit{How can a quantum circuit divide by an eigenvalue while preserving the length of the full quantum state?}
+
+Harrow, Hassidim and Lloyd proposed a quantum algorithm for linear systems in 2009. The key idea is to put the desired inverse in one branch of a larger unitary operation. Measuring an extra qubit tells us whether that branch was obtained.
+
+\topic{What counts as a solution?}
+Let $A$ be an invertible $N\times N$ Hermitian matrix and $b\ne0$. Throughout these notes $\norm{\cdot}$ is the Euclidean norm for vectors and its induced operator norm for matrices. The classical solution and its amplitude encoding are
+\[
+x=A^{-1}b,\qquad \ket b=\frac{b}{\norm b},\qquad
+\boxed{\ket x=\frac{A^{-1}\ket b}{\norm{A^{-1}\ket b}}.}
+\]
+If $N=2^n$, the system register has $n$ qubits. A vector with three entries, for example, can be padded with a zero if the matrix is extended by a separate invertible block. Choose the extra eigenvalue within the original spectral bounds.
+
+\topic{A question to carry through the derivation}
+Take $A=\left(\begin{smallmatrix}3&1\\1&3\end{smallmatrix}\right)$ and $b=(1,0)^T$. Classical elimination gives $x=(3,-1)^T/8$. A measurement of the solution qubit in the computational basis yields probabilities $9/10$ and $1/10$. The vector $(3,1)^T/8$ yields exactly the same probabilities. How can we tell them apart?
+
+\topic{Reading guide}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Pages & Guiding question\\\midrule
+2--3 & How do eigenvalues become observable phases?\\
+4--6 & How do the QFT and phase estimation recover binary labels?\\
+7--8 & Where does division happen, and why erase the labels?\\
+9--10 & How do we recover information and control error?\\
+11--12 & When is HHL useful, and how can we test it?\\\bottomrule
+\end{tabular}
+
+\checkit{If $b$ is multiplied by 7, what changes? The classical solution grows by 7. Both normalized quantum states remain the same. Keep the input norm separately.}
+
+\unit{02 \quad LINEAR ALGEBRA}{Inversion in the eigenbasis}
+A Hermitian matrix satisfies $A^\dagger=A$. If $A\ket{u_j}=\lambda_j\ket{u_j}$, then $\lambda_j=\bra{u_j}A\ket{u_j}$ for a unit eigenvector. Taking the complex conjugate gives the same expression, so the eigenvalue is real. For distinct eigenvalues,
+\[
+\lambda_j\braket{u_k|u_j}=\bra{u_k}A\ket{u_j}
+=\lambda_k\braket{u_k|u_j}.
+\]
+The overlap must vanish. Within a degenerate eigenspace choose an orthonormal basis. The spectral theorem gives a complete set of these vectors.
+\topic{Project, divide, recombine}
+Set $P_j=\ket{u_j}\bra{u_j}$. Orthogonality gives $P_jP_k=\delta_{jk}P_j$ and $\sum_jP_j=I$. Hence
+\[
+ A=\sum_j\lambda_jP_j,\qquad A^{-1}=\sum_j\lambda_j^{-1}P_j.
+\]
+Multiplying the two sums verifies the inverse directly. Expand the normalized input using $\beta_j=\braket{u_j|b}$:
+\[
+\ket b=\sum_j\beta_j\ket{u_j},\quad \sum_j|\beta_j|^2=1,\quad
+A^{-1}\ket b=\sum_j\frac{\beta_j}{\lambda_j}\ket{u_j}.
+\]
+HHL must change the relative amplitudes while preserving the relative phases, including any signs introduced by negative eigenvalues.
+
+\topic{Why small eigenvalues matter}
+Write $\ell=\min_j|\lambda_j|$, $L=\max_j|\lambda_j|$ and $\kappa=L/\ell$. A unit component along the smallest magnitude eigenvalue grows by $1/\ell$ under inversion. One along the largest grows by $1/L$. Their ratio is the condition number $\kappa$.
+
+For our matrix, $A=3I+X$ with $X$ the bit flip. Its eigenvectors are $\ket{\pm}=(\ket0\pm\ket1)/\sqrt2$, with $\lambda_+=4$ and $\lambda_-=2$. Both input coefficients equal $1/\sqrt2$. After inversion the minus component has twice the amplitude of the plus component.
+\checkit{The eigenvectors explain the answer on paper. The circuit needs a way to apply controlled evolution under $A$ without measuring which eigenvector is present.}
+
+\unit{03 \quad ENCODING}{Turning eigenvalues into phases}
+The power series of the exponential and $A^k\ket{u_j}=\lambda_j^k\ket{u_j}$ give
+\[
+U=\e^{\ii At},\qquad U\ket{u_j}=\e^{\ii\lambda_j t}\ket{u_j}
+=\e^{2\pi\ii\phi_j}\ket{u_j}.
+\]
+Real eigenvalues imply unit-modulus factors. Thus $U^\dagger U=I$. We use positive time in the exponent. A simulator implementing $\e^{-\ii At}$ requires a sign adjustment.
+
+\topic{Choose a clock before measuring time}
+Phases repeat every turn. For positive eigenvalues choose $0<t<2\pi/L$ so $\phi_j=\lambda_jt/(2\pi)\in(0,1)$. Equality at the upper bound would wrap the largest eigenvalue to zero. For a signed spectrum choose $t<\pi/L$ and interpret fractions above $1/2$ as negative phases by subtracting one. These choices require spectral bounds.
+
+\topic{Phase kickback}
+An isolated eigenstate acquires an unobservable global phase. Prepare a control in $\ket+=(\ket0+\ket1)/\sqrt2$ and apply $U$ only on its one branch:
+\[
+\frac{\ket0\ket{u_j}+\ket1U\ket{u_j}}{\sqrt2}
+=\frac{\ket0+\e^{2\pi\ii\phi_j}\ket1}{\sqrt2}\ket{u_j}.
+\]
+The phase now determines interference on the control. A final Hadamard gives probability $|(1+\e^{2\pi\ii\phi_j})/2|^2=\cos^2(\pi\phi_j)$ for zero.
+
+\topic{An implementation detail that changes the answer}
+Since $I$ and $X$ commute, $U^p=\e^{3\ii pt}R_x(-2pt)$, where $R_x(a)=\exp(-\ii aX/2)$. Its controlled version uses a phase gate $P(3pt)=\mathrm{diag}(1,\e^{3\ii pt})$ on the control and a controlled $R_x(-2pt)$. Dropping the scalar phase shifts the measured eigenvalues.
+\checkit{For $t=\pi/4$, eigenvalues 2 and 4 give phases $1/4$ and $1/2$. One control measured after a Hadamard yields zero with probability $1/2$ and 0 respectively.}
+
+\unit{04 \quad FOURIER TRANSFORM}{Why a Fourier transform reads a phase}
+Start with a clock of $M=2^m$ ticks. A pattern that makes $k$ complete turns in $M$ ticks has amplitude $\omega^{ky}$ at tick $y$, where $\omega=\exp(2\pi\ii/M)$. Each entry has modulus one. Divide by $\sqrt M$ to obtain a normalized vector.
+\[
+F_M\ket k=\frac1{\sqrt M}\sum_{y=0}^{M-1}\omega^{ky}\ket y.
+\]
+This defines the positive-sign quantum Fourier transform (QFT). By linearity an input $\sum_k a_k\ket k$ has output amplitude $M^{-1/2}\sum_k a_k\omega^{ky}$ at $y$.
+
+\topic{Why the transform is reversible}
+Take the inner product of columns $k$ and $l$. For $k=l$ all $M$ terms equal one before normalization. Otherwise $r=\omega^{k-l}\ne1$ and
+\[
+\bra l F_M^\dagger F_M\ket k
+=\frac1M\sum_{y=0}^{M-1}r^y
+=\frac{1-r^M}{M(1-r)}=0.
+\]
+Thus $F_M^{-1}=F_M^\dagger$. Conjugating the complex factors reverses their sign in the exponent.
+
+\topic{See the two-qubit transform explicitly}
+For $M=4$, $\omega=\ii$. With rows and columns ordered $00,01,10,11$,
+\[
+F_4=\frac12\begin{pmatrix}
+1&1&1&1\\1&\ii&-1&-\ii\\1&-1&1&-1\\1&-\ii&-1&\ii
+\end{pmatrix}.
+\]
+The column for 01 advances a quarter turn per tick. The column for 10 advances half a turn. Applying $F_4^\dagger$ computes overlaps with these patterns. Only the matching column survives for an exact Fourier state.
+\checkit{A direct measurement of either column gives four equal probabilities. The distinguishing information is in the phases. The inverse QFT converts this information into a deterministic label.}
+
+\unit{05 \quad CIRCUIT CONSTRUCTION}{Building the QFT from gates}
+Write $y=\sum_{r=0}^{m-1}2^ry_r$, where $y_0$ is the least significant bit. Substituting into the Fourier kernel gives
+\[
+\e^{2\pi\ii ky/2^m}=\prod_{r=0}^{m-1}\e^{2\pi\ii k y_r/2^{m-r}}.
+\]
+Each bit now contributes independently. Summing over its two values produces the tensor product, ordered from most significant output bit to least,
+\[
+F_M\ket k=\bigotimes_{r=m-1,\ldots,0}
+\frac{\ket0+\e^{2\pi\ii k/2^{m-r}}\ket1}{\sqrt2}.
+\]
+Only the fractional part of each exponent in turns matters. For $k=k_1k_0$ in binary, the first factor uses $0.k_0$ and the second uses $0.k_1k_0$.
+
+\topic{Two qubits, four operations}
+A Hadamard on $k_1$ supplies $(-1)^{k_1}$. A controlled phase of $\pi/2$ adds $\ii^{k_0}$ to the one branch of that qubit. Their product is the phase for $0.k_1k_0$. Apply a Hadamard to $k_0$ for $0.k_0$, then swap the wires.
+\begin{center}
+\begin{tikzpicture}[x=1.4cm,y=1cm,thick,draw=ink]
+\foreach \y/\name in {0/1,-1/0}{
+\draw (0,\y) node[left]{$k_{\name}$} -- (6,\y);}
+\foreach \x/\y in {1/0,3.7/-1}{
+\node[draw,fill=white,minimum size=7mm] at (\x,\y){$H$};}
+\draw (2.3,0)--(2.3,-1);
+\foreach \y in {0,-1}{\fill[sea] (2.3,\y) circle(2.5pt);}
+\node[above] at (2.3,0){$\pi/2$};
+\draw (5,0)--(5,-1);
+\foreach \y in {0,-1}{\node at (5,\y){\Large$\times$};}
+\end{tikzpicture}
+\end{center}
+For the inverse, start with the swap, apply $H$ on bit 0, controlled phase $-\pi/2$, then $H$ on bit 1. Reversing gate order matters even when a gate is its own inverse.
+
+\topic{Cost of extending the register}
+The first wire needs $m-1$ controlled phases, the next $m-2$, and so on. In total there are $m$ Hadamards, $m(m-1)/2$ controlled phases and $\lfloor m/2\rfloor$ swaps. The circuit produces quantum amplitudes. Reading every Fourier coefficient would require additional measurements.
+\checkit{For $k=1$, the output factors are $(\ket0-\ket1)/\sqrt2$ and $(\ket0+\ii\ket1)/\sqrt2$. Multiply them to recover column 01 on page 4.}
+
+\unit{06 \quad PHASE ESTIMATION}{From repeated evolution to a binary label}
+Let $P$ denote the phase register and $S$ the system. Assume $S$ starts in an eigenstate. Hadamards put $P$ in a uniform superposition. Bit $r$ controls $U^{2^r}$. On the branch labelled $y$, these operations multiply to $U^y$ because the exponents add.
+\begin{align*}
+\ket{0^m}_P\ket{u_j}_S
+&\longmapsto \frac1{\sqrt M}\sum_{y=0}^{M-1}\ket y\ket{u_j}\\
+&\longmapsto \frac1{\sqrt M}\sum_{y=0}^{M-1}\e^{2\pi\ii y\phi_j}\ket y\ket{u_j}.
+\end{align*}
+If $\phi_j=k_j/M$, the clock now equals $F_M\ket{k_j}$. Its inverse returns $\ket{k_j}$. The corresponding estimate is $\widetilde\lambda_j=2\pi k_j/(Mt)$ for our positive spectrum.
+
+\topic{When the phase falls between ticks}
+For a candidate label $k$, put $\Delta=\phi_j-k/M$. The inverse transform gives
+\[
+a_k=\frac1M\sum_{y=0}^{M-1}\e^{2\pi\ii y\Delta},\qquad
+|a_k|^2=\frac{\sin^2(\pi M\Delta)}{M^2\sin^2(\pi\Delta)}.
+\]
+The sine ratio follows from the geometric sum using $|1-\e^{2\pi\ii z}|=2|\sin(\pi z)|$. At integer $\Delta$ take the limiting probability one. A phase between ticks spreads probability across labels. For example, $M=4$ and $\phi=3/8$ give equal probabilities $(2+\sqrt2)/8$ at labels 1 and 2.
+
+\topic{Linearity replaces classical diagonalization}
+Call the full phase-estimation unitary $W$. In the exact case,
+\[
+W\ket{0^m}\ket b=\sum_j\beta_j\ket{k_j}\ket{u_j}.
+\]
+This is a coherent superposition. Measuring $P$ here would select an eigenspace, usually destroying the combination needed for the solution.
+\checkit{For the running example the two labels are 01 and 10. The controlled powers are $U$ on bit 0 and $U^2$ on bit 1. No measurement is inserted between these powers and the reciprocal step.}
+
+\unit{07 \quad RECIPROCAL ROTATION}{Where division enters the circuit}
+A unitary preserves inner products. If $A^{-1}$ were itself unitary, every $1/|\lambda_j|$ would equal one. Instead choose a known constant $0<C\le\ell$ and introduce a flag qubit $a$ initially in $\ket0$.
+\[
+ R_y(\theta)=\begin{pmatrix}\cos(\theta/2)&-\sin(\theta/2)\\
+ \sin(\theta/2)&\cos(\theta/2)\end{pmatrix}.
+\]
+We want the flag-one amplitude to equal $C/\lambda_j$. Equating the lower entry of the first column to this number gives
+\[
+\boxed{\theta_j=2\arcsin(C/\lambda_j).}
+\]
+The factor of two comes from the half-angle in the rotation. Negative eigenvalues require signed rotations so that their components retain the correct relative sign.
+
+\topic{Act on the label without observing it}
+For each binary label $k$, define an angle $\theta(k)$ from its decoded eigenvalue. The operation $\sum_k\ket k\bra k\otimes R_y(\theta(k))$ is unitary because the label projectors are orthogonal and each block is unitary. In register order $P,S,a$ the resulting state is
+\[
+\sum_j\beta_j\ket{k_j}\ket{u_j}
+ \left(\sqrt{1-C^2/\lambda_j^2}\ket0+\frac C{\lambda_j}\ket1\right).
+\]
+The squares of the two flag amplitudes add to one on every branch. The inverse appears only in the flag-one component.
+
+\topic{How the small circuit handles unused labels}
+At $C=2$ the label 01 triggers $R_y(\pi)$, and 10 triggers $R_y(\pi/3)$. The exact input has no support on 00 or 11. We choose the identity there. This avoids dividing by zero. A general finite-precision implementation needs a justified cutoff or a bounded approximation near zero.
+\checkit{Halve $C$. Each flag-one amplitude halves, so success probability falls by a factor of four. Normalization cancels the common factor on successful runs.}
+
+\unit{08 \quad UNCOMPUTATION}{Why the phase register must be erased}
+Abbreviate the flag state from page 7 by $\ket{f_j}$. The circuit acts from left to right. The two wide blocks each operate on both the phase and system registers.
+\begin{center}
+\begin{tikzpicture}[x=1.4cm,y=0.92cm,thick]
+\foreach \y/\name in {0/P,-1/S,-2/a}{\draw (0,\y) node[left]{$\name$}--(7,\y);}
+\foreach \x/\name in {1.2/W,4.8/W^\dagger}{
+\node[draw=ink,fill=blue!5,minimum height=1.45cm,minimum width=1.25cm] at (\x,-.5){$\name$};}
+\draw (3,0)--(3,-2);\fill[sea] (3,0) circle(2.5pt);
+\node[fill=white,draw=sea] at (3,-2){$R_y(\theta(k))$};
+\node[draw,fill=white] at (6.3,-2){read $a$};
+\node[right] at (7,0){$\ket{0^m}$};
+\end{tikzpicture}
+\end{center}
+By definition $W^\dagger\ket{k_j}\ket{u_j}=\ket{0^m}\ket{u_j}$ for exact phases. The flag is outside this operation. Linearity gives
+\[
+\ket{0^m}\sum_j\beta_j\ket{u_j}\ket{f_j}.
+\]
+Projecting the flag onto one now leaves the unnormalized system vector $C\sum_j(\beta_j/\lambda_j)\ket{u_j}=CA^{-1}\ket b$. Its squared norm is the success probability
+\[
+p=C^2\sum_j\frac{|\beta_j|^2}{|\lambda_j|^2}
+=C^2\norm{A^{-1}\ket b}^2.
+\]
+Dividing by $\sqrt p$ gives exactly the state on page 1.
+
+\topic{What if we skip the inverse?}
+Suppose the successful components before erasure are $\sum_j d_j\ket{k_j}\ket{u_j}$ with normalized coefficients. Ignoring the clock gives the system density matrix
+\[
+\rho_S=\sum_{j,l}d_jd_l^*\braket{k_l|k_j}\ket{u_j}\bra{u_l}.
+\]
+Distinct labels remove the cross terms. In our example either eigenvector alone yields equal computational probabilities. The mixture gives $50{:}50$ even though the coherent solution gives $90{:}10$.
+\checkit{Uncomputing means applying the inverse circuit, including its controlled evolutions. Resetting a register by measurement can discard the interference needed by the answer.}
+
+\unit{09 \quad READOUT}{Which parts of the answer are observable?}
+Write $\ket x=\alpha\ket0+\gamma\ket1$. Conditional on flag success, computational measurement gives $|\alpha|^2$ and $|\gamma|^2$. Apply a Hadamard on fresh successful copies before reading the system to measure the $X$ basis:
+\[
+p_+=\frac{|\alpha+\gamma|^2}{2},\quad p_-=\frac{|\alpha-\gamma|^2}{2},
+\quad \langle X\rangle=p_+-p_-=2\operatorname{Re}(\alpha^*\gamma).
+\]
+For real amplitudes with $\alpha>0$, the sign of $\langle X\rangle$ fixes the relative sign of $\gamma$ when both entries are nonzero. Complex amplitudes may also require $\langle Y\rangle=2\operatorname{Im}(\alpha^*\gamma)$.
+
+\topic{Recovering scale in the ideal example}
+From page 8,
+\[
+\norm x=\frac{\norm b\sqrt p}{C}.
+\]
+With $p=5/8$, $C=2$ and $\norm b=1$, the norm is $\sqrt{10}/8$. Measured probabilities $9/10,1/10$ and $\langle X\rangle=-3/5$ give the direction $(3,-1)^T/\sqrt{10}$ up to global sign. Choose the sign satisfying $Ax=b$. Multiplication by the norm then gives $(3,-1)^T/8$.
+
+\topic{Why this does not generalize cheaply}
+Every expectation requires repeated state preparations. For $K$ independent successful shots, a binary proportion with true probability $q$ has standard deviation $\sqrt{q(1-q)/K}$. A Pauli mean has standard deviation $\sqrt{(1-\langle X\rangle^2)/K}$. At success rate $p$ one expects about $K/p$ preparations to collect $K$ successes.
+
+For a large system it can be useful to estimate a single quantity such as $\bra x M\ket x$ for an efficiently measurable observable $M$. Listing all $N$ entries already takes at least $N$ output operations. A simulator's direct access to amplitudes is a debugging aid.
+\checkit{What distinguishes $(3,1)$ from $(3,-1)$? Their probabilities of the plus outcome are $4/5$ and $1/5$. No system-only measurement reveals a global phase.}
+
+\unit{10 \quad PRECISION}{How errors grow under inversion}
+Suppose $\widetilde\lambda=\lambda+\delta$. Direct subtraction gives
+\[
+\left|\frac1{\widetilde\lambda}-\frac1\lambda\right|
+=\frac{|\delta|}{|\lambda|\,|\lambda+\delta|}.
+\]
+If $|\delta|\le\ell/2$, then $|\lambda+\delta|\ge|\lambda|/2$. The absolute error is at most $2|\delta|/\ell^2$ and the relative error is at most $2|\delta|/\ell$. A fixed clock spacing is most damaging near zero.
+
+\topic{A numerical comparison}
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+$\lambda$ & $\widetilde\lambda$ & $1/\widetilde\lambda$ & Relative error\\\midrule
+1.00 & 1.01 & 0.9901 & 0.99\%\\
+0.10 & 0.11 & 9.0909 & 9.09\%\\
+0.02 & 0.03 & 33.3333 & 33.33\%\\\bottomrule
+\end{tabular}
+\end{center}
+\topic{What does another clock bit buy?}
+The eigenvalue grid spacing is $2\pi/(Mt)$. Increasing $m$ by one halves the spacing but doubles the longest evolution time $2^{m-1}t$. A nearest-grid estimate would have error at most half a spacing. Actual QPE also has tails, as the geometric sum on page 6 shows.
+
+When a phase spreads across labels, each label receives a different rotation. Applying $W^\dagger$ can then leave residual clock entanglement. Track the probability of a nonzero clock after uncomputation and compare the conditioned system state with a reference. A zero clock alone cannot certify accuracy.
+
+\topic{Conditioning and acceptance}
+For $C=\ell$, $1/\kappa^2\le p\le1$ because each squared factor lies in this interval. Independent retries may require order $\kappa^2$ runs. Coherent amplitude amplification can reduce the success overhead to order $\kappa$ under suitable access to the preparation and its inverse.
+\checkit{For an input entirely along the largest eigenvalue, the success rate is minimal. Along the smallest magnitude eigenvalue it is one.}
+
+\unit{11 \quad COMPUTATIONAL COST}{When does the algorithm help?}
+\topic{Specify the input model}
+An efficient implementation needs a circuit to prepare $\ket b$, controlled simulations of $A$ to suitable precision, and usable spectral bounds. For an $s$-sparse matrix a typical oracle model provides the positions and values of nonzero entries in a row. Loading an arbitrary dense table or state can dominate the calculation.
+
+\topic{Account for all controlled powers}
+Textbook phase estimation uses $m$ controlled powers. If each is built by repeating the elementary evolution, their total number of uses is $\sum_{r=0}^{m-1}2^r=2^m-1$. Uncomputation repeats that cost. Efficient simulation exploits structure in $A$. A dense matrix exponential computed classically for every power can hide substantial work.
+
+For orientation, the original sparse-access HHL analysis is often summarized by a scaling of
+\[
+\widetilde O\!\left(s^2\kappa^2\log(N)/\epsilon\right)
+\]
+for solution-state preparation under its access and scaling assumptions. Here $\epsilon$ is a target state error and the tilde suppresses logarithmic overheads. This historical estimate is not a gate count for the four-qubit circuit. Later linear-system algorithms improve the precision dependence. Comparing with a classical method requires matching the requested output, error and input access.
+
+\topic{Beyond Hermitian systems}
+For a square invertible $B$, introduce a Hermitian block matrix
+\[
+H=\begin{pmatrix}0&B\\B^\dagger&0\end{pmatrix},
+\qquad H\begin{pmatrix}0\\x\end{pmatrix}=\begin{pmatrix}b\\0\end{pmatrix}.
+\]
+The top block reads $Bx=b$. Squaring $H$ gives diagonal blocks $BB^\dagger$ and $B^\dagger B$, so the eigenvalues of $H$ are signed singular values of $B$. Use signed decoding and rotations. A singular matrix requires a separate choice of regularization or pseudoinverse.
+\checkit{The example uses a short lookup table for two labels. A table with one gate per possible clock value would grow as $2^m$. General solvers need efficient reversible arithmetic or a suitable approximation.}
+
+\unit{12 \quad SEMINAR}{Questions and solution sketches}
+\topic{1 \quad Change the time}
+For the running example choose $t=\pi/2$. What does the clock report for the larger eigenvalue? Can adding more bits fix the problem?
+
+\textbf{Solution.} The phase is $4t/(2\pi)=1$ turn, indistinguishable from zero. Changing the time scale resolves the ambiguity. Additional bits only refine distances within a turn.
+
+\topic{2 \quad Change the input}
+Take $b=(1,1)^T$. Find the successful state and the acceptance probability at $C=2$. Recover the length of the classical solution.
+
+\textbf{Solution.} The normalized input is $\ket+$, entirely in the eigenvalue-four subspace. Success has probability $(2/4)^2=1/4$. The state is still $\ket+$ and the classical length is $\sqrt2/4$.
+
+\topic{3 \quad Diagnose a failed circuit}
+A simulator gives the correct success probability but equal conditional system counts. Which missing circuit block could explain this?
+
+\textbf{Solution.} Check for omitted inverse phase estimation. The two labels can retain which-eigenvector information. Inspect the clock and compare the system statistics before and after applying $W^\dagger$.
+
+\topic{4 \quad Design a signed example}
+Replace $A$ by $\mathrm{diag}(-2,2)$ and use $\ket b=\ket+$, $t=\pi/4$, $C=2$. Derive the two clock labels and the relative phase after inversion.
+
+\textbf{Solution.} The phases $-1/4$ and $1/4$ give labels 11 and 01. Rotations $-\pi$ and $\pi$ yield $(-\ket0+\ket1)/\sqrt2$, with success probability one. Unsigned decoding would corrupt the solution.
+
+\topic{Further reading}
+\small
+A. W. Harrow, A. Hassidim and S. Lloyd (2009). \href{https://doi.org/10.1103/PhysRevLett.103.150502}{Quantum Algorithm for Linear Systems of Equations}. Physical Review Letters 103, 150502.
+
+R. Cleve, A. Ekert, C. Macchiavello and M. Mosca (1998). \href{https://arxiv.org/abs/quant-ph/9708016}{Quantum algorithms revisited}. Proceedings of the Royal Society A 454, 339--354.
+
+A. M. Childs, R. Kothari and R. D. Somma (2017). \href{https://doi.org/10.1137/16M1087072}{Quantum Algorithm for Systems of Linear Equations with Exponentially Improved Dependence on Precision}. SIAM Journal on Computing 46, 1920--1950.
+\end{document}
